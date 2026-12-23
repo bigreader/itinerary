@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Leave By</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool: quick, calm, one glance
+   IDEA a transit line diagram: stops hang off a coloured route, times hung left like a timetable
+   PICTURE the live itinerary itself, with the one answer set huge on a cobalt band
+   COLOUR white ground, cobalt route and band, vermilion only for late, muted ink for waits
+   TYPE Overpass (highway-sign lettering) 800 for times, 400/600 for text
+   LAYOUT laptop: cobalt answer panel left, timeline right; phone: band on top, list below, slim sticky answer bar */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1015);--ink:light-dark(#0f1219,#eef0f6);--mute:light-dark(#626979,#9aa1b2);--rule:light-dark(#dfe2ea,#2a2e3a);--card:light-dark(#f2f4f9,#171a23);--route:light-dark(#2340ff,#8593ff);--band:light-dark(#2340ff,#1b2cc2);--late:light-dark(#d42f1e,#ff7155)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*,::before,::after{box-sizing:border-box}
+*{min-width:0}
+body{margin:0;min-height:100svh;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,.row:focus-visible{outline:2px solid var(--route);outline-offset:2px}
+header button:focus-visible{outline-color:#fff}
+input{font:inherit;font-size:16px;height:48px;padding:0 14px;border:1.5px solid var(--rule);border-radius:12px;background:var(--bg);color:var(--ink)}
+input:focus{border-color:var(--route)}
+input[aria-invalid=true]{border-color:var(--late)}
+header{background:var(--band);color:#fff;padding:16px max(5vw,16px) 22px;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+h1{margin:0 auto 0 0;font-size:18px;font-weight:800;letter-spacing:-.01em}
+.ghost{height:36px;padding:0 12px;border-radius:10px;border:1.5px solid rgb(255 255 255/.4);background:none;color:#fff;font-weight:600;font-size:15px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.seg{display:inline-flex;background:rgb(255 255 255/.16);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;color:#fff;padding:0 14px;height:38px;border-radius:999px;font-weight:600}
+.seg button[aria-pressed=true]{background:#fff;color:#1b2cc2}
+.chip{border:0;background:#fff;color:#0f1219;height:44px;padding:0 6px;border-radius:12px;font-weight:800;font-size:20px;display:inline-flex;align-items:center;touch-action:pan-y;user-select:none;-webkit-user-select:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chip i{font-style:normal;font-weight:400;color:#8a90a0;padding:0 6px}
+.lab{margin:20px 0 0;font-size:17px;font-weight:600;opacity:.85}
+.big{margin:0;font-weight:800;font-size:clamp(60px,16vw,104px);line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.big small{font-size:.3em;letter-spacing:0;margin-left:.12em;font-weight:600}
+.big sup{font-size:.24em;letter-spacing:0;margin-left:.1em;vertical-align:top}
+.sub{margin:6px 0 0;font-size:17px}
+.sub i{font-style:normal;opacity:.6;margin:0 .45em}
+.warn{align-self:flex-start;margin:12px 0 0;background:#fff;color:#b3261a;font-weight:700;padding:6px 12px;border-radius:10px;font-size:15px}
+main{padding:10px max(5vw,16px) 56px;width:100%;max-width:720px}
+.note{font-size:14px;color:var(--mute);margin:6px 0}
+ol{list-style:none;margin:0;padding:0}
+.row{display:grid;grid-template-columns:5.8rem 32px minmax(0,1fr) auto;border-radius:12px;background:var(--bg);touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+.row.end{cursor:default}
+.t{grid-row:2;grid-column:1;display:flex;align-items:center;justify-content:flex-end;padding-right:4px}
+.tc{font-weight:800;font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap;padding:3px 6px 1px;border-radius:8px;letter-spacing:-.01em}
+.tc small{font-size:12px;font-weight:600;color:var(--mute);margin-left:2px}
+.tc sup{font-size:11px;color:var(--mute);margin-left:2px}
+.pin .tc{background:var(--band);color:#fff}
+.late .tc{background:var(--late);color:#fff}
+.pin .tc small,.pin .tc sup,.late .tc small,.late .tc sup{color:#fff;opacity:.85}
+.n,.wn{position:relative}
+.n{grid-row:2;grid-column:2;min-height:58px}
+.n::before,.wn::before{content:'';position:absolute;left:14px;width:4px;top:0;bottom:0;background:var(--route)}
+.n::after{content:'';position:absolute;left:8px;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:var(--bg);border:4px solid var(--route)}
+.pin .n::after{background:var(--route);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--route)}
+.late .n::after{border-color:var(--late);background:var(--late);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--late)}
+.end .n::after{left:5px;width:22px;height:22px;margin-top:-11px;background:var(--route);border:0}
+#r-leave .n::before{top:50%}
+#r-arr .n::before{bottom:50%}
+#r-arr.late .n::after{background:var(--late);box-shadow:none}
+.wn{grid-row:1;grid-column:2;min-height:34px}
+.wn::before{background:repeating-linear-gradient(var(--route) 0 5px,transparent 5px 10px)}
+.wt{grid-row:1;grid-column:3/5;align-self:center;font-size:14px;color:var(--mute);padding:2px 0 0 6px}
+.row:not(.waiting) .wn,.row:not(.waiting) .wt{display:none}
+.nm{grid-row:2;grid-column:3;align-self:center;padding:12px 8px 10px 10px;font-size:17px;line-height:1.3;overflow-wrap:anywhere}
+.nm em{font-style:normal;color:var(--mute)}
+.nm b{font-weight:700}
+.x{color:var(--mute)}
+.lt{display:block;font-size:14px;font-weight:700;color:var(--late)}
+.lt:empty{display:none}
+.d{grid-row:2;grid-column:4;display:flex;align-items:center;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;padding-right:2px}
+.d i{font-style:normal;font-weight:400;color:var(--mute);opacity:.5;padding:0 2px}
+.d b{display:inline-block;min-width:3.6em;text-align:center;transition:transform .12s}
+.end .d{display:none}
+.scrub{background:var(--card)}
+.scrub .d b{color:var(--route);transform:scale(1.3)}
+.del{background:color-mix(in srgb,var(--late) 15%,var(--bg))}
+.del .d b{color:var(--late)}
+.lift{position:relative;z-index:3;box-shadow:0 10px 30px rgb(0 0 0/.22);cursor:grabbing}
+@media(hover:hover){.row[data-id]:hover{background:var(--card)}}
+#add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:14px}
+#add button,.btn{height:48px;padding:0 18px;border-radius:12px;border:1.5px solid var(--rule);background:var(--bg);font-weight:700}
+#add button,.pri{background:var(--band);border-color:var(--band);color:#fff}
+.hint{font-size:14px;color:var(--mute);margin:10px 0 0}
+.hint code{font:inherit;font-weight:700;color:var(--ink);white-space:nowrap}
+.mini{position:fixed;top:0;left:0;right:0;z-index:10;background:var(--band);color:#fff;display:flex;gap:10px;align-items:baseline;padding:8px max(5vw,16px);transform:translateY(-110%);transition:transform .2s}
+.mini b{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
+.mini.on{transform:none}
+dialog{border:0;padding:0;border-radius:18px;background:var(--bg);color:var(--ink);width:min(440px,calc(100% - 32px));box-shadow:0 20px 60px rgb(0 0 0/.3)}
+dialog::backdrop{background:rgb(8 12 30/.45)}
+.dlg{padding:20px}
+dialog h2{margin:0 0 14px;font-size:22px;font-weight:800;letter-spacing:-.01em}
+dialog label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:12px}
+dialog label input{display:block;width:100%;margin-top:4px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.pinrow{display:flex;gap:6px;margin-top:4px}
+.pinrow input{margin:0;flex:1}
+.pinrow .btn{padding:0 12px}
+.sb{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.sb .pri{margin-left:auto}
+.danger{color:var(--late)}
+.help{font-size:14px;color:var(--mute);margin:-4px 0 12px}
+.rh{margin:4px 0 6px;font-size:14px;font-weight:600;color:var(--mute)}
+.recent{list-style:none;margin:0 0 12px;padding:0;max-height:min(46svh,420px);overflow:auto;border-top:1px solid var(--rule)}
+.recent li{display:flex;border-bottom:1px solid var(--rule)}
+.ro{flex:1;text-align:left;background:none;border:0;padding:8px 6px;min-height:58px;display:flex;flex-direction:column;justify-content:center;border-radius:8px}
+.ro b{font-weight:700;overflow-wrap:anywhere;line-height:1.3}
+.ro span{font-size:14px;color:var(--mute)}
+.ro i{font-style:normal;margin:0 .4em}
+@media(hover:hover){.ro:hover{background:var(--card)}}
+.rx{flex:none;width:44px;background:none;border:0;color:var(--mute);font-size:22px}
+.recent .cur .ro span{color:var(--route);font-weight:600}
+.recent .empty{padding:14px 6px;color:var(--mute);font-size:15px}
+#toast{position:fixed;left:50%;bottom:16px;transform:translate(-50%,160%);background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 16px;display:flex;align-items:center;gap:8px;min-height:48px;max-width:calc(100% - 32px);z-index:20;transition:transform .2s}
+#toast.on{transform:translate(-50%,0)}
+#toast button{background:none;border:0;color:inherit;font-weight:800;height:40px;padding:0 8px;text-decoration:underline}
+@media(max-width:600px){dialog{margin:auto 0 0;width:100%;max-width:100%;border-radius:18px 18px 0 0}.dlg{padding-bottom:max(20px,env(safe-area-inset-bottom))}}
+@media(min-width:900px){body{display:grid;grid-template-columns:minmax(340px,38%) minmax(0,1fr)}header{position:sticky;top:0;height:100svh;overflow:auto;padding:28px 40px}main{padding:28px 48px 64px}.mini{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header id="top">
+  <div class="top"><h1>Leave By</h1><button class="ghost" id="recent" type="button">Recent</button><button class="ghost" id="new" type="button">New</button><button class="ghost" id="copy" type="button">Copy</button></div>
+  <div class="bar">
+    <div class="seg" role="group" aria-label="Plan from"><button type="button" data-mode="leave">Leave at</button><button type="button" data-mode="arrive">Arrive by</button></div>
+    <button class="chip" id="anchor" type="button" aria-label="Change time. Drag sideways to shift by 5 minutes."></button>
+  </div>
+  <p class="lab" id="lab"></p>
+  <p class="big" id="big" aria-live="polite"></p>
+  <p class="sub" id="sub"></p>
+  <p class="warn" id="warn" hidden></p>
+</header>
+<main>
+  <p class="note" id="sampleNote" hidden>Sample trip. Tap New to start your own.</p>
+  <p class="warn" id="noSave" hidden>This browser is blocking storage, so plans here won't survive a refresh.</p>
+  <ol id="list"></ol>
+  <form id="add" autocomplete="off">
+    <input id="q" aria-label="Add a step" placeholder="Add a step, e.g. bank 15" enterkeyhint="done">
+    <button type="submit">Add</button>
+  </form>
+  <p class="hint">Type a name then a time: <code>bank 15</code> <code>walk 1h20</code> <code>train 25 @3:10</code>. Commas add several.</p>
+  <p class="hint">Drag a step sideways to change its length (past zero deletes). Tap a time to fix it, then drag the time to move it. Hold a step to reorder.</p>
+</main>
+<div class="mini" id="mini" aria-hidden="true"></div>
+<dialog id="sheet"><form method="dialog" class="dlg" id="sf">
+  <h2>Edit step</h2>
+  <label>Name<input id="f-name" autocomplete="off"></label>
+  <div class="two">
+    <label>Duration<input id="f-dur" autocomplete="off" placeholder="1h20"></label>
+    <label>Fixed start<span class="pinrow"><input id="f-pin" type="time"><button type="button" class="btn" id="f-unpin" aria-label="Remove fixed start">×</button></span></label>
+  </div>
+  <p class="help">A fixed start is a time you can't move, like a train departure.</p>
+  <div class="sb">
+    <button type="button" class="btn" id="f-up">Up</button><button type="button" class="btn" id="f-down">Down</button><button type="button" class="btn danger" id="f-del">Delete</button><button class="btn pri" autofocus>Done</button>
+  </div>
+</form></dialog>
+<dialog id="anc"><form method="dialog" class="dlg">
+  <h2 id="a-h">Leave at</h2>
+  <label>Time<input id="a-time" type="time"></label>
+  <div class="sb"><button type="button" class="btn" id="a-now">Leave now</button><button class="btn pri" autofocus>Done</button></div>
+</form></dialog>
+<dialog id="rec"><form method="dialog" class="dlg">
+  <h2>Plans</h2>
+  <label>This plan's name<input id="r-name" autocomplete="off"></label>
+  <h3 class="rh">Recent</h3>
+  <ul class="recent" id="r-list"></ul>
+  <div class="sb"><button type="button" class="btn" id="r-new">New plan</button><button class="btn pri" autofocus>Done</button></div>
+</form></dialog>
+<div id="toast" role="status"></div>
+<script>
+{
+/* Gesture feel. Tune these on a real phone. */
+const TUNE={lockPx:8,notchPx:14,anchorNotchPx:18,pressMs:420};
+const KEY='leave-by.v2',OLD_KEY='leave-by.v1';
+const $=s=>document.querySelector(s);
+const list=$('#list'),q=$('#q'),sheet=$('#sheet'),anc=$('#anc'),rec=$('#rec');
+const H12=(()=>{try{const h=new Intl.DateTimeFormat(undefined,{hour:'numeric'}).resolvedOptions().hourCycle;return !h||h==='h12'||h==='h11'}catch(e){return true}})();
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mod=(a,b)=>((a%b)+b)%b;
+const sum=a=>a.reduce((x,s)=>x+s.dur,0);
+let S,trips=[],seq=0,undoFn=null,delId=null,sheetId=null,toastT;
+const uid=()=>'s'+(++seq);
+const step=id=>S.steps.find(s=>s.id===id);
+
+/* ---- time model: minutes from today's midnight ---- */
+const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()+d.getSeconds()/60};
+/* a fixed time resolves to its next occurrence, unless you'd be under 3h late for it */
+const resolvePin=(p,ref)=>{const m=mod(p.m,p.p);return m+Math.ceil((ref-180-m)/p.p)*p.p};
+/* working backward from an arrival, take the latest occurrence (up to 3h past) */
+const resolveBack=(p,ref)=>{const m=mod(p.m,p.p);return m+Math.floor((ref+180-m)/p.p)*p.p};
+const resolveAnchor=(c,n)=>c+Math.ceil((n-120-c)/1440)*1440;
+function compute(){
+  const n=nowMin(),st=S.steps,total=sum(st);let L,A=null;
+  if(S.mode==='leave')L=S.anchor==null?Math.floor(n):resolveAnchor(S.anchor,n);
+  else{A=resolveAnchor(S.anchor??0,n);const fi=st.findIndex(s=>s.pin);
+    if(fi<0)L=A-total;else{const pre=sum(st.slice(0,fi));L=resolveBack(st[fi].pin,A-(total-pre))-pre}}
+  let t=L,wait=0;
+  const rows=st.map(s=>{let w=0,late=0;
+    if(s.pin){const P=resolvePin(s.pin,t);if(P>=t){w=P-t;t=P}else late=t-P}
+    wait+=w;const start=t;t+=s.dur;return{start,w,late}});
+  return{n,L,E:t,A,rows,wait};
+}
+
+/* ---- formatting ---- */
+function clock(abs){const a=Math.round(abs),m=mod(a,1440),d=Math.floor(a/1440);let h=Math.floor(m/60),ap='';
+  if(H12){ap=h<12?'am':'pm';h=h%12||12}
+  return{hm:h+':'+String(m%60).padStart(2,'0'),ap,day:d>0?'+'+d:d<0?'−'+(-d):''}}
+const clockHTML=a=>{const c=clock(a);return c.hm+(c.ap?`<small>${c.ap}</small>`:'')+(c.day?`<sup>${c.day}</sup>`:'')};
+const clockText=a=>{const c=clock(a);return c.hm+(c.ap?' '+c.ap:'')+(c.day?` (${c.day}d)`:'')};
+const dur=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return h?h+'h'+(r?' '+r+'m':''):r+'m'};
+const until=d=>{const a=Math.abs(d);if(a<1)return'now';const s=a<60?Math.round(a)+' min':dur(a);return d>0?'in '+s:s+' ago'};
+const hhmm=a=>{const m=mod(Math.round(a),1440);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+
+/* ---- parsing ---- */
+function parseDur(s){s=String(s).trim().toLowerCase();let m;
+  if(m=s.match(/^(\d+):(\d{2})$/))return +m[1]*60+ +m[2];
+  if(m=s.match(/^(\d+(?:\.\d+)?)\s*h(?:rs?|ours?)?\s*(?:(\d+)\s*(?:m|mins?|minutes?)?)?$/))return Math.round(+m[1]*60+(+m[2]||0));
+  if(m=s.match(/^(\d+)\s*(?:m|mins?|minutes?)?$/))return +m[1];
+  return null}
+const PIN_RE=/(?:^|\s)@\s*(\d{1,2})(?::?(\d{2}))?\s*(?:([ap])\.?m?\.?)?(?=\s|$)/i;
+const DUR_RE=/(?:^|\s)(\d+:\d{2}|\d+(?:\.\d+)?\s*h(?:rs?|ours?)?(?:\s*\d+\s*(?:m|mins?|minutes?)?)?|\d+\s*(?:m|mins?|minutes?)?)$/i;
+function parseQuick(str){let s=str.trim(),pin=null,m;if(!s)return null;
+  if(m=s.match(PIN_RE)){let h=+m[1];const mm=+(m[2]||0),ap=(m[3]||'').toLowerCase();
+    if(h<24&&mm<60){if(ap){h=h%12+(ap==='p'?12:0);pin={m:h*60+mm,p:1440}}
+      else if(h===0||h>12)pin={m:h*60+mm,p:1440};else pin={m:(h%12)*60+mm,p:720}}  /* no am/pm: nearest 12h match */
+    s=(s.slice(0,m.index)+' '+s.slice(m.index+m[0].length)).trim()}
+  let d=null;if(m=s.match(DUR_RE)){d=parseDur(m[1]);s=s.slice(0,m.index).trim()}
+  return{id:uid(),name:s,dur:d??10,pin}}
+
+/* ---- duration stepping: finer near zero, coarser for long steps ---- */
+const stepAt=v=>v<10?1:v<60?5:v<180?15:30;
+function stepDur(v,n){let del=false;
+  for(let k=0;k<Math.abs(n);k++){
+    if(n>0){const s=stepAt(v);v=Math.floor(v/s)*s+s}
+    else if(v<=1)del=true;else{const s=stepAt(v-1);v=Math.ceil(v/s)*s-s}}
+  return{v:n?Math.max(v,1):v,del}}
+
+/* ---- state ---- */
+const tid=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const blank=()=>({id:tid(),name:'',mode:'leave',anchor:null,steps:[]});
+function sample(){const n=Math.floor(nowMin()),P=Math.ceil((n+52)/5)*5;
+  return{id:tid(),name:'',mode:'arrive',anchor:mod(P+35,1440),sample:true,steps:[
+    {name:'Drive to bank',dur:12},{name:'Bank',dur:10},{name:'Walk to station',dur:8},
+    {name:'Train to Midtown',dur:25,pin:{m:mod(P,1440),p:1440}},{name:'Walk to dinner',dur:7}]}}
+/* store: {cur, trips:[plan]}, most recently used first; the open plan is always trips[0] once edited */
+function loadAll(){try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.trips))return v}catch(e){}
+  try{const o=JSON.parse(localStorage.getItem(OLD_KEY));if(o&&Array.isArray(o.steps)&&o.steps.length){o.id=tid();return{cur:o.id,trips:[o]}}}catch(e){}
+  return{cur:null,trips:[]}}
+/* every edit writes the whole list; plans leave it only when you remove them */
+function persist(){let ok=true;try{localStorage.setItem(KEY,JSON.stringify({cur:S.id,trips}));ok=localStorage.getItem(KEY)!=null}catch(e){ok=false}$('#noSave').hidden=ok}
+function save(){S.used=Date.now();trips=[S,...trips.filter(t=>t.id!==S.id&&t.steps.length)];persist()}
+/* another tab saved: adopt its list so neither tab overwrites the other's plans */
+window.addEventListener('storage',e=>{if(e.key!==KEY)return;const st=loadAll();trips=st.trips.map(t=>t.id===S.id?S:t);if(rec.open)renderRecent()});
+function tripName(t){if(t.name&&t.name.trim())return t.name.trim();const n=t.steps.map(s=>s.name).filter(Boolean);
+  return n.length>1?n[0]+' → '+n[n.length-1]:n[0]||(t.steps.length?t.steps.length+' steps':'Empty plan')}
+const ago=ts=>{const m=(Date.now()-(ts||0))/6e4;return m<1?'just now':m<60?Math.round(m)+'m ago':m<1440?Math.round(m/60)+'h ago':Math.round(m/1440)+'d ago'};
+function openTrip(id){const t=trips.find(x=>x.id===id);if(!t)return;S=t;S.steps.forEach(s=>{s.id=uid();s.pin=s.pin||null});save();render()}
+function commit(full){S.sample=false;save();full?render():paint()}
+
+/* ---- view ---- */
+function render(){
+  list.innerHTML=
+    `<li class="row end" id="r-leave"><span class="t"><span class="tc"></span></span><span class="n"></span><span class="nm"><b>Leave</b> <span class="x"></span></span></li>`+
+    S.steps.map(s=>`<li class="row" data-id="${s.id}" tabindex="0"><span class="wn"></span><span class="wt"></span><span class="t"><span class="tc"></span></span><span class="n"></span><span class="nm">${s.name?esc(s.name):'<em>Untitled</em>'}<span class="lt"></span></span><span class="d"><i>‹</i><b></b><i>›</i></span></li>`).join('')+
+    `<li class="row end" id="r-arr"><span class="t"><span class="tc"></span></span><span class="n"></span><span class="nm"><b>Arrive</b> <span class="x"></span></span></li>`;
+  $('#sampleNote').hidden=!S.sample;
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.mode));
+  paint();
+}
+function paint(){
+  const c=compute(),leave=S.mode==='leave',idx=new Map(S.steps.map((s,i)=>[s.id,i]));
+  list.querySelectorAll('.row[data-id]').forEach(el=>{const i=idx.get(el.dataset.id);if(i==null)return;const s=S.steps[i],r=c.rows[i];
+    el.classList.toggle('pin',!!s.pin);el.classList.toggle('late',r.late>0);el.classList.toggle('waiting',r.w>=1);
+    el.querySelector('.tc').innerHTML=clockHTML(r.start);
+    el.querySelector('.wt').textContent='wait '+dur(r.w);
+    el.querySelector('.lt').textContent=r.late?'late '+dur(r.late):'';
+    el.querySelector('.d b').textContent=delId===s.id?'delete':dur(s.dur);
+    el.setAttribute('aria-label',`${s.name||'Untitled'}, ${dur(s.dur)}, starts ${clockText(r.start)}${s.pin?', fixed':''}${r.late?', late by '+dur(r.late):''}`)});
+  const lr=$('#r-leave'),ar=$('#r-arr'),endLate=!leave&&c.E>c.A+.5;
+  lr.querySelector('.tc').innerHTML=clockHTML(c.L);
+  lr.querySelector('.x').textContent=leave?(S.anchor==null?'now':''):until(c.L-c.n);
+  ar.querySelector('.tc').innerHTML=clockHTML(c.E);
+  ar.classList.toggle('late',endLate);
+  ar.querySelector('.x').textContent=leave?'':endLate?dur(c.E-c.A)+' late':c.A-c.E>=1?dur(c.A-c.E)+' spare':'on time';
+  /* header */
+  const big=leave?c.E:c.L,total=c.E-c.L;
+  $('#lab').textContent=leave?'Arrive at':'Leave by';
+  $('#big').innerHTML=clockHTML(big);
+  const tot='total '+dur(total)+(c.wait>=1?`, ${dur(c.wait)} waiting`:'');
+  $('#sub').innerHTML=(leave?[(S.anchor==null?'Leaving now':'Leaving '+clockText(c.L)+', '+until(c.L-c.n)),tot]
+    :[until(c.L-c.n),tot,endLate?'':`arrive ${clockText(c.E)}`].filter(Boolean)).map(esc).join('<i>·</i>');
+  const warns=S.steps.map((s,i)=>c.rows[i].late?`Misses ${s.name||'a fixed step'} by ${dur(c.rows[i].late)}`:'').filter(Boolean);
+  if(endLate)warns.push(`Arrives ${dur(c.E-c.A)} after ${clockText(c.A)}`);
+  if(!leave&&c.L<c.n-.5)warns.unshift(`You're ${dur(c.n-c.L)} behind`);
+  $('#warn').hidden=!warns.length;$('#warn').textContent=warns.join('. ');
+  $('#anchor').innerHTML='<i>‹</i>'+(leave&&S.anchor==null?'Now':esc(clockText(leave?c.L:c.A)))+'<i>›</i>';
+  $('#mini').innerHTML=`<span>${leave?'Arrive':'Leave by'}</span><b>${esc(clockText(big))}</b><span>${esc(leave?'total '+dur(total):until(c.L-c.n))}</span>`;
+}
+
+/* ---- toast + undo ---- */
+function toast(msg,fn){const t=$('#toast');t.innerHTML='<span></span>'+(fn?'<button type="button">Undo</button>':'');t.firstChild.textContent=msg;
+  undoFn=fn||null;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>{t.classList.remove('on');undoFn=null},5000)}
+$('#toast').addEventListener('click',e=>{if(e.target.closest('button')&&undoFn){undoFn();undoFn=null;$('#toast').classList.remove('on')}});
+function removeStep(id){const i=S.steps.findIndex(s=>s.id===id);if(i<0)return;const [s]=S.steps.splice(i,1);commit(true);
+  toast(`Removed ${s.name||'step'}`,()=>{S.steps.splice(i,0,s);commit(true)})}
+function moveStep(id,d){const i=S.steps.findIndex(s=>s.id===id),j=i+d;if(i<0||j<0||j>=S.steps.length)return;
+  [S.steps[i],S.steps[j]]=[S.steps[j],S.steps[i]];commit(true)}
+function togglePin(s){if(s.pin){s.pin=null;commit(false);return}
+  const i=S.steps.indexOf(s);s.pin={m:mod(Math.round(compute().rows[i].start),1440),p:1440};commit(false);
+  toast(`${s.name||'Step'} fixed at ${clockText(compute().rows[i].start)}. Drag the time to move it.`)}
+
+/* ---- gestures: one tracker for tap / horizontal scrub / long-press drag ---- */
+const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
+function track(root,sel,h){let g=null;
+  const cap=()=>{try{g.el.setPointerCapture(g.pid)}catch(e){}};
+  const end=cancel=>{if(!g)return;clearTimeout(g.timer);const x=g;g=null;if(x.mode)h.end&&h.end(x,cancel);else if(!cancel)h.tap&&h.tap(x)};
+  root.addEventListener('pointerdown',e=>{if(g||e.button>0)return;const el=e.target.closest(sel);if(!el)return;
+    g={el,x:e.clientX,y:e.clientY,pid:e.pointerId,mode:null,n:0,onTime:!!e.target.closest('.t')};
+    if(h.long)g.timer=setTimeout(()=>{if(g&&!g.mode){g.mode='drag';cap();buzz(15);h.long(g)}},TUNE.pressMs)});
+  root.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.pid)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;
+    if(!g.mode){if(Math.hypot(dx,dy)<TUNE.lockPx)return;clearTimeout(g.timer);
+      if(Math.abs(dx)>Math.abs(dy)){g.mode='scrub';cap();h.start(g)}else{g=null;return}}
+    if(g.mode==='scrub'){const n=Math.trunc(dx/(h.px||TUNE.notchPx));if(n!==g.n){g.n=n;buzz(6);h.scrub(g,n)}}
+    else h.move(g,e.clientY)});
+  root.addEventListener('pointerup',e=>{if(g&&e.pointerId===g.pid)end(false)});
+  root.addEventListener('pointercancel',e=>{if(g&&e.pointerId===g.pid)end(true)});
+  root.addEventListener('touchmove',e=>{if(g&&g.mode&&e.cancelable)e.preventDefault()},{passive:false});
+  root.addEventListener('contextmenu',e=>{if(e.target.closest(sel))e.preventDefault()});
+}
+track(list,'.row[data-id]',{
+  start(g){const s=g.s=step(g.el.dataset.id);
+    if(g.onTime&&s.pin){g.pinMode=true;g.base=Math.round(compute().rows[S.steps.indexOf(s)].start/5)*5}else g.base=s.dur;
+    g.el.classList.add('scrub')},
+  scrub(g,n){const s=g.s;
+    if(g.pinMode)s.pin={m:mod(g.base+n*5,1440),p:1440};
+    else{const r=stepDur(g.base,n);s.dur=r.v;delId=r.del?s.id:null;g.el.classList.toggle('del',r.del)}
+    paint()},
+  end(g,cancel){g.el.classList.remove('scrub','del','lift');
+    if(g.mode==='drag'){g.el.style.transform='';const order=[...list.querySelectorAll('.row[data-id]')].map(r=>r.dataset.id);
+      S.steps.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));commit(true);return}
+    const del=delId===g.s.id;delId=null;
+    if(del&&!cancel)removeStep(g.s.id);else{if(del)g.s.dur=g.base;commit(false)}},
+  long(g){g.el.classList.add('lift');g.top=g.el.offsetTop},
+  move(g,y){const el=g.el,h=el.offsetHeight,want=g.top+(y-g.y);let o;
+    while((o=el.nextElementSibling)&&o.dataset.id&&want+h/2>o.offsetTop+o.offsetHeight/2)list.insertBefore(o,el);
+    while((o=el.previousElementSibling)&&o.dataset.id&&want+h/2<o.offsetTop+o.offsetHeight/2)list.insertBefore(o,el.nextSibling);
+    el.style.transform=`translateY(${want-el.offsetTop}px)`},
+  tap(g){const s=step(g.el.dataset.id);if(g.onTime)togglePin(s);else openSheet(s.id)}
+});
+track($('#top'),'#anchor',{px:TUNE.anchorNotchPx,
+  start(g){const c=compute();g.base=Math.round((S.mode==='leave'?c.L:c.A)/5)*5},
+  scrub(g,n){S.anchor=mod(g.base+n*5,1440);paint()},
+  end(){commit(false)},
+  tap(){openAnchor()}});
+$('#anchor').addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();const c=compute();
+  S.anchor=mod(Math.round((S.mode==='leave'?c.L:c.A)/5)*5+(e.key==='ArrowRight'?5:-5),1440);commit(false)}});
+$('#anchor').addEventListener('click',e=>{if(e.detail===0)openAnchor()}); /* keyboard activation */
+
+/* keyboard on rows: Enter edit, ←/→ length, Alt+↑/↓ move, P fix time, Delete remove */
+list.addEventListener('keydown',e=>{const el=e.target;if(!el.dataset||!el.dataset.id)return;const s=step(el.dataset.id),id=s.id;
+  if(e.key==='Enter'||e.key===' '){e.preventDefault();openSheet(id)}
+  else if(e.altKey&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();moveStep(id,e.key==='ArrowUp'?-1:1);list.querySelector(`[data-id="${id}"]`).focus()}
+  else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();const r=stepDur(s.dur,e.key==='ArrowRight'?1:-1);if(!r.del){s.dur=r.v;commit(false)}}
+  else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();const nx=el.nextElementSibling;removeStep(id);(list.querySelector(`[data-id="${nx&&nx.dataset.id}"]`)||q).focus()}
+  else if(e.key==='p'||e.key==='P')togglePin(s)});
+
+/* ---- step sheet ---- */
+function openSheet(id){const s=step(id);if(!s)return;sheetId=id;
+  $('#f-name').value=s.name;$('#f-dur').value=dur(s.dur).replace(' ','');$('#f-dur').removeAttribute('aria-invalid');
+  $('#f-pin').value=s.pin?hhmm(compute().rows[S.steps.indexOf(s)].start):'';sheet.showModal()}
+$('#f-name').addEventListener('input',e=>{const s=step(sheetId);if(s){s.name=e.target.value.trim();commit(true)}});
+$('#f-dur').addEventListener('input',e=>{const s=step(sheetId),v=parseDur(e.target.value);e.target.setAttribute('aria-invalid',v==null);if(s&&v!=null){s.dur=v;commit(false)}});
+$('#f-pin').addEventListener('input',e=>{const s=step(sheetId);if(!s)return;const [h,m]=e.target.value.split(':').map(Number);
+  s.pin=e.target.value?{m:h*60+m,p:1440}:null;commit(false)});
+$('#f-unpin').onclick=()=>{const s=step(sheetId);if(s){s.pin=null;$('#f-pin').value='';commit(false)}};
+$('#f-up').onclick=()=>moveStep(sheetId,-1);
+$('#f-down').onclick=()=>moveStep(sheetId,1);
+$('#f-del').onclick=()=>{sheet.close();removeStep(sheetId)};
+
+/* ---- anchor sheet ---- */
+function openAnchor(){const c=compute(),leave=S.mode==='leave';$('#a-h').textContent=leave?'Leave at':'Arrive by';
+  $('#a-now').hidden=!leave;$('#a-time').value=hhmm(leave?c.L:c.A);anc.showModal()}
+$('#a-time').addEventListener('input',e=>{if(!e.target.value)return;const [h,m]=e.target.value.split(':').map(Number);S.anchor=h*60+m;commit(false)});
+$('#a-now').onclick=()=>{S.anchor=null;commit(false);anc.close()};
+[sheet,anc,rec].forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close()}));
+
+/* ---- header controls ---- */
+$('.seg').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b||b.dataset.mode===S.mode)return;const c=compute();
+  S.mode=b.dataset.mode;S.anchor=S.mode==='arrive'?mod(Math.ceil(c.E/5)*5,1440):null;commit(true)});
+$('#copy').onclick=async()=>{const c=compute();
+  const lines=[`${clockText(c.L)}  Leave`,...S.steps.map((s,i)=>`${clockText(c.rows[i].start)}  ${s.name||'Step'} (${dur(s.dur)}${s.pin?', fixed':''})`),`${clockText(c.E)}  Arrive`];
+  try{await navigator.clipboard.writeText(lines.join('\n'));toast('Copied as text')}catch(e){toast('Copying is blocked here')}};
+function newPlan(){if(!S.steps.length){q.focus();return}const kept=trips.some(t=>t.id===S.id);S=blank();render();
+  if(kept)toast('New plan. The last one is in Recent.');q.focus()}
+$('#new').onclick=newPlan;
+
+/* ---- recent plans ---- */
+function renderRecent(){const all=[...(S.steps.length?[S]:[]),...trips.filter(t=>t.id!==S.id&&t.steps.length)];
+  $('#r-list').innerHTML=all.length?all.map(t=>{const total=sum(t.steps),n=t.steps.length,cur=t===S;
+    const meta=[n+(n===1?' step':' steps'),dur(total),t.mode==='arrive'&&t.anchor!=null?'arrive by '+clockText(t.anchor):'',cur?'open now':ago(t.used)].filter(Boolean).map(esc).join('<i>·</i>');
+    return `<li${cur?' class="cur"':''}><button type="button" class="ro" data-open="${esc(t.id)}"><b>${esc(tripName(t))}</b><span>${meta}</span></button>${cur?'':`<button type="button" class="rx" data-x="${esc(t.id)}" aria-label="Remove ${esc(tripName(t))}">×</button>`}</li>`}).join('')
+    :'<li class="empty">Plans you make show up here.</li>'}
+$('#recent').onclick=()=>{$('#r-name').value=S.name||'';$('#r-name').placeholder=tripName({...S,name:''});renderRecent();rec.showModal()};
+$('#r-name').addEventListener('input',e=>{S.name=e.target.value;commit(false);renderRecent()});
+$('#r-new').onclick=()=>{rec.close();newPlan()};
+$('#r-list').addEventListener('click',e=>{const o=e.target.closest('[data-open]'),x=e.target.closest('[data-x]');
+  if(o){rec.close();if(o.dataset.open!==S.id){openTrip(o.dataset.open);toast('Opened '+tripName(S))}}
+  else if(x){const i=trips.findIndex(t=>t.id===x.dataset.x);if(i<0)return;const [t]=trips.splice(i,1);persist();renderRecent();
+    toast('Removed '+tripName(t),()=>{trips.splice(i,0,t);persist();if(rec.open)renderRecent()})}});
+$('#add').addEventListener('submit',e=>{e.preventDefault();const add=q.value.split(/[,;\n]+/).map(parseQuick).filter(Boolean);if(!add.length)return;
+  S.steps.push(...add);q.value='';commit(true);$('#r-arr').scrollIntoView({block:'nearest'})});
+
+/* ---- live clock, sticky answer, boot ---- */
+setInterval(paint,15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)paint()});
+const io=new IntersectionObserver(([en])=>$('#mini').classList.toggle('on',!en.isIntersecting));io.observe($('#big'));
+function start(data){const st=loadAll();trips=st.trips;
+  S=(data&&Array.isArray(data.steps)&&data)||trips.find(t=>t.id===st.cur)||trips[0]||sample();S.id=S.id||tid();
+  trips=trips.map(t=>t.id===S.id?S:t);persist();
+  S.steps.forEach(s=>{s.id=uid();s.pin=s.pin||null});render()}
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
